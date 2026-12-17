@@ -95,7 +95,9 @@ final class IconTile: UIView {
         translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([widthAnchor.constraint(equalToConstant: side), heightAnchor.constraint(equalToConstant: side)])
         hugHorizontally()
+        // Decoration: VoiceOver would read the symbol's name.
         isAccessibilityElement = false
+        accessibilityElementsHidden = true
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }

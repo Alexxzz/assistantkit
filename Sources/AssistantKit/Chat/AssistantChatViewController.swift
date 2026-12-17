@@ -201,14 +201,24 @@ public final class AssistantChatViewController: UIViewController, UITableViewDel
 
     private func renderEmptyState(_ state: AssistantChatState) {
         guard let empty = state.emptyState, state.items.isEmpty else {
-            tableView.backgroundView = nil
+            emptyView?.removeFromSuperview()
             emptyView = nil
             return
         }
         if emptyView?.state != empty {
-            let view = EmptyStateView(state: empty, theme: theme) { [weak self] starter in self?.onAction?(.suggestion(starter)) }
-            emptyView = view
-            tableView.backgroundView = view
+            emptyView?.removeFromSuperview()
+            let empty = EmptyStateView(state: empty, theme: theme) { [weak self] starter in self?.onAction?(.suggestion(starter)) }
+            // Between the navigation bar and the composer. Not the table's background view: that one gets no safe
+            // area, so its content would slide under the bar.
+            view.insertSubview(empty, belowSubview: composer)
+            empty.translatesAutoresizingMaskIntoConstraints = false
+            NSLayoutConstraint.activate([
+                empty.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+                empty.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+                empty.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
+                empty.bottomAnchor.constraint(equalTo: composer.topAnchor),
+            ])
+            emptyView = empty
         }
         emptyView?.setEnabled(state.canSend && !state.isStreaming)
     }
@@ -330,13 +340,18 @@ final class EmptyStateView: UIView {
             stack.addArrangedSubview(tile)
             stack.setCustomSpacing(theme.spacing.l, after: tile)
         }
+        // Texts get the full width: in a centered stack a multi-line label has no width of its own and can wrap
+        // at a few words when the chat renders before it has its size.
+        var texts: [UILabel] = []
         let title = UILabel(font: theme.fonts.title, color: theme.colors.textPrimary, lines: 0, text: state.title)
-        title.textAlignment = .center
-        stack.addArrangedSubview(title)
+        texts.append(title)
         if let message = state.message {
-            let label = UILabel(font: theme.fonts.callout, color: theme.colors.textSecondary, lines: 0, text: message)
+            texts.append(UILabel(font: theme.fonts.callout, color: theme.colors.textSecondary, lines: 0, text: message))
+        }
+        for label in texts {
             label.textAlignment = .center
             stack.addArrangedSubview(label)
+            label.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         }
         if !state.starters.isEmpty {
             let starters = UIStackView(axis: .vertical, spacing: theme.spacing.s)
@@ -351,13 +366,31 @@ final class EmptyStateView: UIView {
             stack.addArrangedSubview(starters)
             starters.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         }
-        addSubview(stack)
+        // It scrolls when the content is taller than the space, for example with large text sizes.
+        let scroll = UIScrollView()
+        scroll.alwaysBounceVertical = false
+        scroll.keyboardDismissMode = .interactive
+        addSubview(scroll)
+        scroll.pinEdges(to: self)
+        scroll.addSubview(stack)
         stack.translatesAutoresizingMaskIntoConstraints = false
+        let content = scroll.contentLayoutGuide
+        let frame = scroll.frameLayoutGuide
+        let inset = theme.spacing.screenInset + theme.spacing.s
+        // Centered a little above the middle while it fits; never above the top edge.
+        let center = stack.centerYAnchor.constraint(equalTo: frame.centerYAnchor, constant: -theme.spacing.xl)
+        center.priority = .defaultHigh
+        let fill = content.heightAnchor.constraint(equalTo: frame.heightAnchor)
+        fill.priority = .defaultLow
         NSLayoutConstraint.activate([
-            stack.centerYAnchor.constraint(equalTo: safeAreaLayoutGuide.centerYAnchor, constant: -theme.spacing.xl * 2),
-            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: theme.spacing.screenInset + theme.spacing.s),
-            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -(theme.spacing.screenInset + theme.spacing.s)),
-            stack.topAnchor.constraint(greaterThanOrEqualTo: safeAreaLayoutGuide.topAnchor, constant: theme.spacing.l),
+            stack.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: inset),
+            stack.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -inset),
+            stack.widthAnchor.constraint(equalTo: frame.widthAnchor, constant: -inset * 2),
+            stack.topAnchor.constraint(greaterThanOrEqualTo: content.topAnchor, constant: theme.spacing.l),
+            stack.bottomAnchor.constraint(lessThanOrEqualTo: content.bottomAnchor, constant: -theme.spacing.l),
+            content.heightAnchor.constraint(greaterThanOrEqualTo: frame.heightAnchor),
+            fill,
+            center,
         ])
     }
 

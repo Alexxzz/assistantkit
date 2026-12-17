@@ -122,12 +122,57 @@ final class ChatScreenTests: XCTestCase {
         XCTAssertEqual(table.contentOffset.y, before + grew, accuracy: 0.5)
     }
 
+    /// The app renders in viewDidLoad, before the screen has its size, as on a real launch.
+    func testEmptyStateRenderedBeforeLayoutUsesTheFullWidthAndStaysBelowTheBar() throws {
+        let chat = AssistantChatViewController()
+        let host = UIViewController()
+        host.title = "New conversation"
+        let navigation = UINavigationController(rootViewController: host)
+        host.loadViewIfNeeded()
+        host.addChild(chat)
+        host.view.addSubview(chat.view)
+        chat.view.frame = .zero
+        chat.render(AssistantChatState(emptyState: EmptyState(
+            icon: "bubble.left.and.text.bubble.right", title: "Ask the consultant",
+            message: "Ask about your spending, budgets or transactions. Your questions and the data the consultant looks up are sent to the model you chose. IBANs, account and card numbers are never sent.",
+            starters: ["How did last month go compared with the month before?", "Where can we save 200 euro per month?",
+                       "Show our spending per month this year", "Which transactions are still uncategorized?",
+                       "Suggest rules for recurring merchants"])))
+        chat.view.pinEdges(to: host.view)
+        chat.didMove(toParent: host)
+        window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        window.rootViewController = navigation
+        window.makeKeyAndVisible()
+        window.layoutIfNeeded()
+
+        let empty = try XCTUnwrap(chat.view.subviews.compactMap { $0 as? EmptyStateView }.first)
+        let labels = empty.allSubviews.compactMap { $0 as? UILabel }
+        let title = try XCTUnwrap(labels.first { $0.text == "Ask the consultant" })
+        XCTAssertLessThan(title.bounds.height, title.font.lineHeight * 1.5, "The title wraps in a narrow column")
+        let message = try XCTUnwrap(labels.first { $0.text?.hasPrefix("Ask about") == true })
+        XCTAssertGreaterThan(message.bounds.width, 250, "The message wraps in a narrow column")
+        let starter = try XCTUnwrap(labels.first { $0.text?.hasPrefix("How did last month") == true })
+        XCTAssertFalse(starter.isTruncated, "A long starter wraps instead of being cut")
+        let icon = try XCTUnwrap(empty.allSubviews.first { $0 is IconTile })
+        let iconTop = icon.convert(icon.bounds, to: window).minY
+        XCTAssertGreaterThanOrEqual(iconTop, host.view.safeAreaInsets.top, "The icon sits under the navigation bar")
+    }
+
     func testStatusBadgeCanBeTurnedOff() {
         var theme = AssistantTheme()
         let block = ChatBlock.approval(ApprovalBlock(title: "Change"))
         XCTAssertFalse(AssistantBlockView(block: block, itemId: "p", theme: theme) { _ in }.allSubviews.compactMap { $0 as? StatusBadge }.isEmpty)
         theme.layout.showsStatusBadge = false
         XCTAssertTrue(AssistantBlockView(block: block, itemId: "p", theme: theme) { _ in }.allSubviews.compactMap { $0 as? StatusBadge }.isEmpty)
+    }
+}
+
+extension UILabel {
+    var isTruncated: Bool {
+        guard let text, let font, bounds.width > 0 else { return false }
+        let needed = (text as NSString).boundingRect(with: CGSize(width: bounds.width, height: .greatestFiniteMagnitude),
+                                                     options: .usesLineFragmentOrigin, attributes: [.font: font], context: nil).height
+        return needed > bounds.height + 1
     }
 }
 
