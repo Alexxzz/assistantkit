@@ -105,6 +105,23 @@ final class ChatScreenTests: XCTestCase {
         XCTAssertEqual(actions, [.decide(itemId: "p1", approve: true, confirmation: nil)])
     }
 
+    func testContentMovesWithTheBottomEdgeWhenTheComposerGrows() throws {
+        let chat = makeChat()
+        let items = (0..<40).map { ChatItem(id: "m\($0)", .assistant("Message \($0)")) }
+        chat.render(AssistantChatState(items: items))
+        chat.view.layoutIfNeeded()
+        let table = try tableView(chat)
+        table.contentOffset.y = 100
+        let before = table.contentOffset.y
+        let oldInset = table.contentInset.bottom
+        chat.composerText = Array(repeating: "line", count: 4).joined(separator: "\n")
+        chat.view.setNeedsLayout()
+        chat.view.layoutIfNeeded()
+        let grew = table.contentInset.bottom - oldInset
+        XCTAssertGreaterThan(grew, 0)
+        XCTAssertEqual(table.contentOffset.y, before + grew, accuracy: 0.5)
+    }
+
     func testStatusBadgeCanBeTurnedOff() {
         var theme = AssistantTheme()
         let block = ChatBlock.approval(ApprovalBlock(title: "Change"))

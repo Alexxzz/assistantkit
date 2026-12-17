@@ -146,9 +146,18 @@ public final class AssistantChatViewController: UIViewController, UITableViewDel
         let covered = max(view.bounds.maxY - composer.frame.minY - view.safeAreaInsets.bottom, 0)
         if tableView.contentInset.bottom != covered {
             let wasAtBottom = isNearBottom
+            let change = covered - tableView.contentInset.bottom
             tableView.contentInset.bottom = covered
             tableView.verticalScrollIndicatorInsets.bottom = covered
-            if wasAtBottom { scrollToBottom(animated: false) }
+            if wasAtBottom {
+                scrollToBottom(animated: false)
+            } else if hasRendered {
+                // The keyboard or a taller composer moved the bottom edge: the content moves with it, so the
+                // messages the reader looked at stay in view.
+                let inset = tableView.adjustedContentInset
+                let maxOffset = max(tableView.contentSize.height + inset.bottom - tableView.bounds.height, -inset.top)
+                tableView.contentOffset.y = min(max(tableView.contentOffset.y + change, -inset.top), maxOffset)
+            }
         }
     }
 
