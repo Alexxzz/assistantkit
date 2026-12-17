@@ -96,6 +96,7 @@ final class ApprovalCardView: BorderedView {
         let theme = context.theme
         let header = BlockCardView.header(theme: theme, title: block.title, subtitle: block.subtitle,
                                           icon: block.icon ?? theme.icons.approval, iconColor: theme.colors.accent)
+        guard theme.layout.showsStatusBadge else { return header }
         let badge = StatusBadge(text: statusTitle, color: statusLook.color, theme: theme)
         let row = UIStackView(axis: .horizontal, spacing: theme.spacing.s, alignment: .top, arrangedSubviews: [header, badge])
         return row

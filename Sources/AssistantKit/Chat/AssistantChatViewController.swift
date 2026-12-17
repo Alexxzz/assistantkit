@@ -101,6 +101,11 @@ public final class AssistantChatViewController: UIViewController, UITableViewDel
         tableView.backgroundColor = .clear
         tableView.keyboardDismissMode = .interactive
         tableView.allowsSelection = false
+        if theme.layout.tapDismissesKeyboard {
+            let tap = UITapGestureRecognizer(target: self, action: #selector(dismissKeyboard))
+            tap.cancelsTouchesInView = false
+            tableView.addGestureRecognizer(tap)
+        }
         tableView.register(MessageCell.self, forCellReuseIdentifier: MessageCell.reuseId)
         tableView.register(BlockCell.self, forCellReuseIdentifier: BlockCell.reuseId)
         tableView.register(ActivityCell.self, forCellReuseIdentifier: ActivityCell.reuseId)
@@ -199,6 +204,10 @@ public final class AssistantChatViewController: UIViewController, UITableViewDel
         emptyView?.setEnabled(state.canSend && !state.isStreaming)
     }
 
+    @objc private func dismissKeyboard() {
+        view.endEditing(true)
+    }
+
     private func send(_ text: String) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
@@ -275,6 +284,22 @@ public final class AssistantChatViewController: UIViewController, UITableViewDel
 
     public func tableView(_ tableView: UITableView, didEndDisplaying cell: UITableViewCell, forRowAt indexPath: IndexPath) {
         if let id = dataSource.itemIdentifier(for: indexPath) { heights[id] = cell.frame.height }
+    }
+
+    /// A long press on a message offers Copy.
+    public func tableView(_ tableView: UITableView, contextMenuConfigurationForRowAt indexPath: IndexPath,
+                          point: CGPoint) -> UIContextMenuConfiguration? {
+        guard theme.layout.allowsCopy, let id = dataSource.itemIdentifier(for: indexPath), let item = itemsById[id] else { return nil }
+        let text: String
+        switch item.content {
+        case let .user(message), let .assistant(message, _): text = message
+        default: return nil
+        }
+        return UIContextMenuConfiguration(actionProvider: { [theme] _ in
+            UIMenu(children: [UIAction(title: theme.strings.copy, image: theme.icons.image(theme.icons.copy)) { _ in
+                UIPasteboard.general.string = text
+            }])
+        })
     }
 
     public func tableView(_ tableView: UITableView, estimatedHeightForRowAt indexPath: IndexPath) -> CGFloat {

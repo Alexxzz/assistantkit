@@ -173,6 +173,7 @@ public struct AssistantTheme {
         public var thumbsDown = "hand.thumbsdown"
         public var faces = ["face.dashed", "cloud.rain", "cloud", "cloud.sun", "sun.max"]
         public var chevron = "chevron.right"
+        public var copy = "doc.on.doc"
 
         public init() {}
 
@@ -217,6 +218,7 @@ public struct AssistantTheme {
         public var assistant = "Assistant"
         public var typing = "Assistant is typing"
         public var required = "Required"
+        public var copy = "Copy"
         public var showAll: (Int) -> String = { "Show all \($0) changes" }
         public var more: (Int) -> String = { "\($0) more" }
 
@@ -244,6 +246,12 @@ public struct AssistantTheme {
         public var composerStyle: ComposerStyle = .glass
         /// Suggestions show as a horizontal row of capsules above the composer.
         public var showsSuggestions = true
+        /// Approvals show their status ("Waiting for you", "Applied") in a capsule next to the title.
+        public var showsStatusBadge = true
+        /// A long press on a message offers Copy.
+        public var allowsCopy = true
+        /// A tap on the chat hides the keyboard. The typed text stays.
+        public var tapDismissesKeyboard = true
 
         public init() {}
     }

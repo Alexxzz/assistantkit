@@ -16,14 +16,14 @@ core tests on a Mac.
 
 ## Add the package
 
-In Xcode, **File > Add Package Dependencies > Add Local**, select this folder, and add `AssistantKit` to the app
-target. In another `Package.swift`: `.package(path: "../assistantkit")`.
+In Xcode, **File > Add Package Dependencies**, enter `https://github.com/Alexxzz/assistantkit`, and add
+`AssistantKit` to the app target. In a `Package.swift`:
+`.package(url: "https://github.com/Alexxzz/assistantkit", from: "0.1.0")`.
 
 ## Usage
 
 ```swift
-import AssistantKit
-import AssistantKitCore
+import AssistantKit   // also brings AssistantKitCore: blocks, actions, Markdown
 
 let chat = AssistantChatViewController(theme: theme)
 chat.onAction = { [weak presenter] action in presenter?.handle(action) }
@@ -92,6 +92,17 @@ chat.registerBlock(type: "workout_summary") { block, context in
 }
 ```
 
+### A block outside the chat
+
+`AssistantBlockView` draws one block anywhere, with the same look and actions as in the chat. For example, every
+row of a long approval in a sheet after "Show all":
+
+```swift
+let card = AssistantBlockView(block: .approval(approval), itemId: "p12", theme: theme, presenter: self) { action in
+    if case let .decide(_, approve, _) = action { approve ? presenter.apply() : presenter.discard() }
+}
+```
+
 ## Theme
 
 `AssistantTheme` holds every visual value; the defaults follow the system (dynamic colors, Dynamic Type, the
@@ -106,6 +117,9 @@ theme.spacing.screenInset = Theme.spacing.screenInset
 theme.radius.card = Theme.radius.large
 theme.layout.assistantStyle = .bubble     // .plain (full width) or .bubble
 theme.layout.composerStyle = .glass       // Liquid Glass on iOS 26, or .filled
+theme.layout.showsStatusBadge = false     // approvals without the "Waiting for you" capsule
+theme.layout.allowsCopy = true            // long press on a message offers Copy
+theme.layout.tapDismissesKeyboard = true  // a tap on the chat hides the keyboard
 theme.strings.placeholder = "Ask your coach"
 theme.formatter.format = { value, _ in Formatters.chatValue(value) }
 ```
@@ -119,7 +133,7 @@ theme.formatter.format = { value, _ in Formatters.chatValue(value) }
 | `sizes` | Send button, chart height, icon tile, button height, bubble width, column width, composer lines |
 | `icons` | SF Symbol or asset names for every icon |
 | `strings` | Every text the chat shows itself |
-| `layout` | Assistant style, composer style, suggestions on or off |
+| `layout` | Assistant style, composer style, suggestions, status badges, Copy, tap to hide the keyboard |
 | `formatter` | How values become text |
 
 `AssistantChatSamples.everything` is a conversation with every row and block: open
@@ -176,3 +190,7 @@ xcodebuild -scheme AssistantKit-Package -destination 'platform=iOS Simulator,nam
 
 The gallery test renders the sample conversation in several themes. Set `TEST_RUNNER_ASSISTANTKIT_GALLERY` to a
 folder to keep the PNGs.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
